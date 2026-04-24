@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>البعد العلمي - Gerbang Literasi & Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, onSnapshot, query, arrayUnion, arrayRemove, deleteDoc, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDJ0G2GQPMjtP8atxWDh8yX5kZdDV5UjDA",
+            authDomain: "al-bud-b9af9.firebaseapp.com",
+            projectId: "al-bud-b9af9",
+            storageBucket: "al-bud-b9af9.firebasestorage.app",
+            messagingSenderId: "414499709060",
+            appId: "1:414499709060:web:890a48cac4f30cafb362d1",
+            measurementId: "G-WW1FT9HKQQ"
+        };
+
+        const fb_app = initializeApp(firebaseConfig);
+        const db = getFirestore(fb_app);
+        const auth = getAuth(fb_app);
+        const appId = "al-bud-b9af9"; // Menggunakan Project ID sebagai folder data
+
+        window.app_db = db;
+        window.app_auth = auth;
+        window.app_id = appId;
+        window.fb_tools = { doc, setDoc, getDoc, updateDoc, collection, onSnapshot, query, arrayUnion, arrayRemove, deleteDoc, addDoc };
+        window.fb_auth_methods = { signInAnonymously, signInWithCustomToken, onAuthStateChanged };
+        window.firebaseReady = true;
+    </script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#fef2f2', 100: '#fee2e2', 500: '#ef4444', 600: '#dc2626', 700: '#b91c1c', 800: '#991b1b', 900: '#7f1d1d' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .hidden-view { display: none !important; }
+        input:focus { outline: 2px solid #ef4444; }
+        button { cursor: pointer; position: relative; z-index: 10; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex flex-col transition-colors duration-300">
+
+    <nav class="bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex justify-between items-center gap-4">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="app.navigate('home')">
+                <div class="w-9 h-9 bg-brand-600 rounded-lg flex items-center justify-center text-white shadow-lg text-lg font-black">B</div>
+                <span class="font-bold text-lg tracking-tight hidden sm:block text-brand-700 dark:text-brand-500">Al-Bu'du</span>
+            </div>
+            <div id="navMenu" class="hidden flex items-center gap-2">
+                <button onclick="app.navigate('home')" class="p-2">🏠</button>
+                <button onclick="app.navigate('quiz')" class="p-2">🎮</button>
+                <button id="navAdmin" onclick="app.navigate('admin')" class="hidden p-2">🛡️</button>
+                <button id="logoutBtn" onclick="app.logout()" class="text-xs font-bold text-red-600 ml-2">KELUAR</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 py-6 w-full">
+        <div id="view-auth" class="max-w-md mx-auto mt-10">
+            <div class="bg-white dark:bg-zinc-900 p-8 rounded-2xl shadow-xl border dark:border-zinc-800">
+                <h2 id="authViewTitle" class="text-center text-2xl font-black text-brand-700 mb-6 uppercase">Gerbang Literasi</h2>
+                
+                <form id="authForm" onsubmit="app.handleAuth(event)" class="space-y-4">
+                    <div id="regFields" class="hidden space-y-4">
+                        <input type="text" id="regName" placeholder="Nama Lengkap" class="w-full px-4 py-3 rounded-xl border dark:bg-zinc-950 dark:border-zinc-800">
+                        <input type="text" id="regKelas" placeholder="Kelas" class="w-full px-4 py-3 rounded-xl border dark:bg-zinc-950 dark:border-zinc-800">
+                    </div>
+
+                    <input type="text" id="authUsername" placeholder="Username" required class="w-full px-4 py-3 rounded-xl border dark:bg-zinc-950 dark:border-zinc-800">
+                    <input type="password" id="authPassword" placeholder="Password" required class="w-full px-4 py-3 rounded-xl border dark:bg-zinc-950 dark:border-zinc-800">
+                    
+                    <button type="submit" id="authSubmitBtn" class="w-full bg-brand-600 text-white font-bold py-3 rounded-xl shadow-lg active:scale-95 transition">MASUK</button>
+                    
+                    <p class="text-center text-sm text-gray-500 mt-4">
+                        <span id="authToggleText">Belum punya akun?</span> 
+                        <button type="button" onclick="app.toggleAuthMode()" class="font-bold text-brand-600 underline" id="authToggleBtn">Daftar</button>
+                    </p>
+                </form>
+            </div>
+        </div>
+
+        <div id="view-home" class="hidden-view space-y-8">
+            <div class="text-center">
+                <h1 class="text-3xl font-black text-brand-700 dark:text-white uppercase">Pusat Karya</h1>
+                <button onclick="app.openEditor()" class="mt-4 bg-brand-600 text-white px-6 py-2 rounded-xl font-bold">+ Tulis Karya</button>
+            </div>
+            <div id="latestPostsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </div>
+    </main>
+
+    <div id="editorModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xl rounded-3xl p-6">
+            <h2 class="font-black mb-4">TULIS KARYA</h2>
+            <input type="text" id="editTitle" placeholder="Judul" class="w-full p-4 rounded-xl border mb-2 dark:bg-zinc-950">
+            <textarea id="editContent" rows="5" placeholder="Isi karya..." class="w-full p-4 rounded-xl border mb-4 dark:bg-zinc-950"></textarea>
+            <button onclick="app.savePost()" class="w-full bg-brand-600 text-white py-3 rounded-xl font-bold">KIRIM</button>
+            <button onclick="app.closeEditor()" class="w-full mt-2 text-gray-400">Batal</button>
+        </div>
+    </div>
+
+    <script>
+        const app = {
+            currentUser: null,
+            allUsers: [],
+            allPosts: [],
+            authMode: 'login',
+
+            init() {
+                const check = setInterval(() => {
+                    if (window.firebaseReady) {
+                        clearInterval(check);
+                        this.setupAuth();
+                    }
+                }, 100);
+            },
+
+            async setupAuth() {
+                const { onAuthStateChanged, signInAnonymously } = window.fb_auth_methods;
+                try {
+                    await signInAnonymously(window.app_auth);
+                } catch (e) { alert("Firebase Error: " + e.message); }
+
+                onAuthStateChanged(window.app_auth, (user) => {
+                    if (user) this.listenData(user);
+                });
+            },
+
+            listenData(user) {
+                const { collection, onSnapshot } = window.fb_tools;
+                const db = window.app_db;
+                const appId = window.app_id;
+
+                onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'users'), (snap) => {
+                    this.allUsers = snap.docs.map(d => d.data());
+                    const me = this.allUsers.find(u => u.uid === user.uid);
+                    if (me) {
+                        this.currentUser = me;
+                        this.onReady();
+                    }
+                });
+
+                onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'posts'), (snap) => {
+                    this.allPosts = snap.docs.map(d => d.data());
+                    if (this.currentUser) this.renderHome();
+                });
+            },
+
+            onReady() {
+                document.getElementById('navMenu').classList.remove('hidden');
+                document.getElementById('view-auth').classList.add('hidden-view');
+                document.getElementById('view-home').classList.remove('hidden-view');
+                document.getElementById('navAdmin').classList.toggle('hidden', this.currentUser.role !== 'admin');
+            },
+
+            async handleAuth(e) {
+                e.preventDefault();
+                const username = document.getElementById('authUsername').value.trim().toLowerCase();
+                const password = document.getElementById('authPassword').value;
+                const user = window.app_auth.currentUser;
+
+                if (!user) return alert("Sesi belum siap, refresh halaman!");
+
+                if (this.authMode === 'register') {
+                    const fullName = document.getElementById('regName').value.trim();
+                    const kelas = document.getElementById('regKelas').value.trim();
+                    
+                    if (!fullName || !username || !password || !kelas) return alert("Lengkapi data!");
+                    if (this.allUsers.some(u => u.username === username)) return alert("Username dipakai!");
+
+                    const userData = {
+                        uid: user.uid, username, password, fullName, kelas,
+                        role: 'penulis', score: 0, rank: 'BRONZE', registeredAt: Date.now()
+                    };
+                    
+                    try {
+                        const docRef = window.fb_tools.doc(window.app_db, 'artifacts', window.app_id, 'public', 'data', 'users', user.uid);
+                        await window.fb_tools.setDoc(docRef, userData);
+                        this.currentUser = userData;
+                        alert("Berhasil Daftar!");
+                        this.onReady();
+                    } catch (err) { alert("Error: " + err.message); }
+                } else {
+                    const found = this.allUsers.find(u => u.username === username && u.password === password);
+                    if (!found) return alert("Username/Password salah!");
+                    this.currentUser = found;
+                    this.onReady();
+                }
+            },
+
+            toggleAuthMode() {
+                this.authMode = this.authMode === 'login' ? 'register' : 'login';
+                document.getElementById('regFields').classList.toggle('hidden', this.authMode === 'login');
+                document.getElementById('authSubmitBtn').textContent = this.authMode === 'login' ? 'MASUK' : 'DAFTAR SEKARANG';
+                document.getElementById('authToggleBtn').textContent = this.authMode === 'login' ? 'Daftar' : 'Masuk';
+                document.getElementById('authToggleText').textContent = this.authMode === 'login' ? 'Belum punya akun?' : 'Sudah punya akun?';
+            },
+
+            renderHome() {
+                const grid = document.getElementById('latestPostsGrid');
+                const posts = this.allPosts.filter(p => p.status === 'published');
+                grid.innerHTML = posts.map(p => `
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border shadow-sm">
+                        <h3 class="font-bold text-lg">${p.title}</h3>
+                        <p class="text-sm opacity-60 mt-2">${p.content.substring(0, 100)}...</p>
+                    </div>
+                `).join('');
+            },
+
+            async savePost() {
+                const title = document.getElementById('editTitle').value;
+                const content = document.getElementById('editContent').value;
+                const id = Date.now().toString();
+                await window.fb_tools.setDoc(window.fb_tools.doc(window.app_db, 'artifacts', window.app_id, 'public', 'data', 'posts', id), {
+                    id, title, content, authorUid: this.currentUser.uid, status: 'pending', createdAt: Date.now()
+                });
+                alert("Karya dikirim!");
+                this.closeEditor();
+            },
+
+            openEditor: () => document.getElementById('editorModal').classList.remove('hidden'),
+            closeEditor: () => document.getElementById('editorModal').classList.add('hidden'),
+            navigate: (v) => { /* logic navigasi sederhana */ },
+            logout: () => location.reload()
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
